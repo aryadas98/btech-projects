@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "486234606456",
+    "firebase_url": "https://nodemcu-ac.firebaseio.com",
+    "project_id": "nodemcu-ac",
+    "storage_bucket": "nodemcu-ac.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:486234606456:android:f4a46c2f0b6954bc",
+        "android_client_info": {
+          "package_name": "com.example.acnotifier"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "486234606456-5a1p4r1d2tfubsidp6c8j12qqmmsqcik.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.acnotifier",
+            "certificate_hash": "d0b7916b8f01d2481af7a0e5b50f6a3c6e93c6b6"
+          }
+        },
+        {
+          "client_id": "486234606456-dj0svv0sf670trk4be81j64rt62lfutd.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBJC5TY8cFTP1sOK5iR24LXzlIOSk5qmYE"
+        }
+      ],
+      "services": {
+        "analytics_service": {
+          "status": 1
+        },
+        "appinvite_service": {
+          "status": 2,
+          "other_platform_oauth_client": [
+            {
+              "client_id": "486234606456-dj0svv0sf670trk4be81j64rt62lfutd.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        },
+        "ads_service": {
+          "status": 2
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
