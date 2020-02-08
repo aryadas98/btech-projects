@@ -1,14 +1,12 @@
 #include <Arduino.h>
 #include <ros.h>
-#include <car_arduino/car_speed.h>
-#include <car_arduino/car_steering.h>
-#include <car_arduino/car_info.h>
+#include <std_msgs/Int16.h>
 #include <std_msgs/Empty.h>
 
 // constants
 
-const unsigned long long int info_publish_delay = 300; // milliseconds
-const unsigned long long int ping_timeout = 300; // milliseconds
+const unsigned long info_publish_delay = 300; // milliseconds
+const unsigned long ping_timeout = 300; // milliseconds
 const byte steer_dir_pin = 2;
 const byte steer_pwm_pin = 3;
 const byte rear_dir_pin = 4;
@@ -24,7 +22,8 @@ ros::NodeHandle nh;
 int16_t speed;
 int16_t steering;
 
-car_arduino::car_info info_msg;
+std_msgs::Int16 info_speed;
+std_msgs::Int16 info_steering;
 
 unsigned long long int last_pub;
 unsigned long long int last_ping;
@@ -46,8 +45,8 @@ void apply_to_motors() {
     steering = steering<-255?-255:steering;
 
     // update log
-    info_msg.speed = speed;
-    info_msg.steering = steering;
+    info_speed.data = speed;
+    info_steering.data = steering;
 
     // set pwms
     rear_pwm = (unsigned char)abs(speed);
@@ -78,29 +77,31 @@ void car_ping_handler(const std_msgs::Empty &msg) {
     last_ping = millis();
 }
 
-void set_speed(const car_arduino::car_speed &msg) {
-    speed = msg.speed;
+void set_speed(const std_msgs::Int16 &msg) {
+    speed = msg.data;
     apply_to_motors();
 }
 
-void set_steering(const car_arduino::car_steering &msg) {
-    steering = msg.steering;
+void set_steering(const std_msgs::Int16 &msg) {
+    steering = msg.data;
     apply_to_motors();
 }
 
-ros::Subscriber<car_arduino::car_speed> car_arduino_speed("car_arduino_speed", set_speed);
-ros::Subscriber<car_arduino::car_steering> car_arduino_steering("car_arduino_steering", set_steering);
-ros::Subscriber<std_msgs::Empty> car_arduino_ping("car_arduino_ping",car_ping_handler);
-ros::Publisher car_arduino_info("car_arduino_info", &info_msg);
+ros::Subscriber<std_msgs::Int16> car_set_speed("/car/set/speed", set_speed);
+ros::Subscriber<std_msgs::Int16> car_set_steering("/car/set/steering", set_steering);
+ros::Subscriber<std_msgs::Empty> car_ping("/car/ping",car_ping_handler);
+ros::Publisher car_speed("/car/speed", &info_speed);
+ros::Publisher car_steering("/car/steering", &info_steering);
 
 void setup() {
     // begin communication
     
     nh.initNode();
-    nh.subscribe(car_arduino_speed);
-    nh.subscribe(car_arduino_steering);
-    nh.subscribe(car_arduino_ping);
-    nh.advertise(car_arduino_info);
+    nh.subscribe(car_set_speed);
+    nh.subscribe(car_set_steering);
+    nh.subscribe(car_ping);
+    nh.advertise(car_speed);
+    nh.advertise(car_steering);
 
     pinMode(LED_BUILTIN,OUTPUT);
     last_ping = 0;
@@ -118,13 +119,15 @@ void setup() {
 
     apply_to_motors();
 
-    car_arduino_info.publish(&info_msg);
+    car_speed.publish(&info_speed);
+    car_steering.publish(&info_steering);
     last_pub = millis();
 }
 
 void loop() {
     if (millis() - last_pub > info_publish_delay) {
-        car_arduino_info.publish(&info_msg);
+        car_speed.publish(&info_speed);
+        car_steering.publish(&info_steering);
         last_pub = millis();
     }
 
