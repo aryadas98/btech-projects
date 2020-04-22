@@ -1,5 +1,5 @@
+Approach used to train the model:
+Normalize training data and put into the model.
 
-Short Description
-my_model : 
-my_odel2 :
-my_odel3 : 
+To test the model:
+Normalize test data and put into the model.
