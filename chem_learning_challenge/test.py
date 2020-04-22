@@ -5,8 +5,8 @@ from sklearn.metrics import accuracy_score, classification_report, cohen_kappa_s
 
 labels = {'Very low':0, 'Low':1, 'Moderate':2, 'High':3, 'Very High':4}
 
-mat = np.loadtxt('CLC_train.csv',delimiter=',',skiprows=1,usecols=(2,3,4,5,6,7,8,9,10,11,12,13,14))
-classes = np.loadtxt('CLC_train.csv',dtype=str,delimiter=',',skiprows=1,usecols=(15))
+mat = np.loadtxt('CLC_test.csv',delimiter=',',skiprows=1,usecols=(2,3,4,5,6,7,8,9,10,11,12,13,14))
+classes = np.loadtxt('CLC_test.csv',dtype=str,delimiter=',',skiprows=1,usecols=(15))
 
 classes = np.array([labels[z] for z in classes])
 
