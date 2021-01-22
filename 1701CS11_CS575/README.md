@@ -1,1 +1,2 @@
-# 1701CS11_CS575
+# Assignments
+Assignments for CS575
