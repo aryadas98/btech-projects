@@ -1,0 +1,901 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper, margin=1.2in]{geometry}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\usepackage{capt-of}
+\usepackage{booktabs}
+\usepackage{makecell}
+\usepackage{multirow}
+
+\renewcommand\theadfont{\bfseries}
+
+\title{TSA Mini Project Report}
+\author{Name: Arya Das\\Roll No: 1701CS11}
+\date{April 2021}
+
+\begin{document}
+
+\maketitle
+
+\tableofcontents
+
+\newpage
+
+\listoffigures
+\listoftables
+
+\newpage
+
+\section{Introduction}
+In this project we have to find appropriate model for stock prediction. We have been provided with files for 4 stocks - \verb|IBM|, \verb|AAPL|, \verb|FB|, \verb|GOOGL|. These  correspond to the companies IBM, Apple, Facebook and Google. The files have been fetched from Yahoo! Finance using Pandas DataReader library. Each file contains information from 1st August 2014 to 30th November 2016. Each file consists of 6 fields - \verb|High|, \verb|Low|, \verb|Open|, \verb|Close|, \verb|Volume| and \verb|Adj Close|. The terms have been explained in brief below. When talking about stocks, a time period is assumed. Here it is assumed that the time period is a day.
+
+\begin{description}
+\item[High] The highest price attained by a stock in a day.
+\item[Low] The lowest price attained by a stock in a day.
+\item[Open] The opening price of a stock on a particular day.
+\item[Close] The closing price of a stock on a particular day.
+\item[Volume] The amount of stock traded on a particular day.
+\item[Adj Close] The closing price after accounting for some corporate actions.
+\end{description}
+
+It is required to compare 3 different models for this project. I have compared the Winter Holts, ARIMA and Prophet models. 90\% of the data was used to train the models and 10\% was reserved for testing. Section \ref{section:methodology} might be skipped by a reader familiar with these methods. The main content is in \ref{section:results}.
+
+\section{Methodology}
+\label{section:methodology}
+This section describes in brief the methodology followed and the mathematical workings of each model.
+
+\subsection{Stationarity Tests}
+A time series is considered stationary if it has a constant mean and variance. Many of the models work better if the time series is stationary. However most data are not stationary. They either have a trend or seasonal behaviour. Fortunately there are simple tests to determine the stationarity of a series. Once determined, it is easy to convert a series to a stationary one and vice versa.
+
+\subsubsection{Ad Fuller Test}
+The Augmented Dickey-Fuller test is a statistical test used to determine the stationarity of a series. The null hypothesis of the test is that the time series is not stationary. The alternate hypothesis is that the time series is stationary.
+
+We interpret this result using the p-value from the test. A p-value below a threshold (such as 5\% or 1\%) suggests we reject the null hypothesis, otherwise a p-value above the threshold suggests we fail to reject the null hypothesis.
+
+\begin{itemize}
+    \item p-value $< 0.05$: The series is stationary.
+    \item p-value $> 0.05$: The series is non-stationary.
+\end{itemize}
+
+\subsubsection{KPSS Test}
+
+The Kwiatkowski-Phillips-Schmidt-Shin test is a statistical test used to determine the stationarity of a series. The main difference between the KPSS and ADF tests is the null hypothesis. The null hypothesis of this test is that the time series is stationary. The alternate hypothesis is that the time series is not stationary. Note that it is completely opposite to that of the ADF test.
+
+We interpret this result using the p-value from the test. A p-value below a threshold (such as 5\% or 1\%) suggests we reject the null hypothesis, otherwise a p-value above the threshold suggests we fail to reject the null hypothesis.
+
+\begin{itemize}
+    \item p-value $> 0.05$: The series is stationary.
+    \item p-value $< 0.05$: The series is non-stationary.
+\end{itemize}
+
+\subsubsection{Making a series stationary}
+A series might be non-stationary due to varying mean or variance. Usually the biggest factor is the varying mean. This can be easily corrected by `diffing' the series. In diffing, we subtract consecutive terms of the series. This produces a new series with 0 trend.
+
+\[s_t = y_t - y_{t-1}\]
+
+However diffing does not fix varying variance. The effect of this can be reduced by `logging' the series.
+
+\[s_t = \log y_t\]
+
+Sometimes both might be combined for better results.
+
+\[s_t = \log (y_t - y_{t-1})\]
+
+Sometimes the variance is explicitly modelled using techniques like ARCH and GARCH.
+
+\subsection{ACF and PACF}
+For time series prediction it is useful to know whether the series is correlated with any value in the past. This can help us infer future data by looking at past data. Two useful tools for this are ACF and PACF plots.
+
+\begin{description}
+\item[ACF] The AutoCorrelation Function plots the correlation of a series with its lagged values.
+
+\item[PACF] The Partial AutoCorrelation Function plots the correlation of a series with its lagged values after taking into account the contribution of smaller lags. For example if $y_t$ is correlated with $y_{t-1}$ then it will also be correlated with $y_{t-2}$ indirectly. PACF removes the contribution of $y_{t-1}$ when measuring the contribution of $y_{t-2}$. This gives the ``true" contribution of $y_{t-2}$.
+\end{description}
+
+\subsection{Winter Holts Model}
+Winter Holts Model is a simple but effective method for forecasting. It splits the series into 3 components - level, trend and seasonality. It finds the values of these using exponential smoothing methods. The equations for Winter Holts are:
+
+\begin{align}
+    \hat{y}_{t+h|t} &= l_t + hb_t + s_{t+h-m(k+1)} \\
+    l_t &= \alpha (y_t - s_{t-m}) + (1-\alpha)(l_{t-1} + b_{t-1}) \\
+    b_t &= \beta (l_t - l_{t-1}) + (1-\beta)b_{t-1} \\
+    s_t &= \gamma (y_t - l_{t-1} - b_{t-1}) + (1-\gamma)s_{t-m}
+\end{align}
+
+\subsection{ARIMA Model}
+ARIMA (short for Auto Regressive Integrated Moving Average) attempts to predict a time series based on lagged values and forecast. The model requires 3 parameters - $p$, $d$, $q$. $p$ is the order of AR. $q$ is the order of MA. $d$ is the number of differencing required to make the series stationary. The equations are:
+
+\[y_t = \alpha + \sum_{l=1}^p \beta_l y_{t-l} + \sum_{l=1}^q \phi_l \epsilon_{t-l}\]
+
+\subsection{FB Prophet Model}
+Facebook's Prophet is a library for forecasting time series data based on an additive model where non-linear trends are fit with yearly, weekly, and daily seasonality, plus holiday effects. It works best with time series that have strong seasonal effects and several seasons of historical data. Prophet is robust to missing data and shifts in the trend, and typically handles outliers well.
+
+\subsection{Programming Overview}
+The assignment was programmed in a Python notebook. \verb|numpy| and \verb|pandas| were used to read the data. I used the Winter Holts and ARIMA models in the \verb|statsmodels| library. I used the \verb|fbprophet| library for the Prophet model. \verb|matplotlib| was used to plot the results and \verb|sklearn| was used for various metric. The code is split into 2 notebooks - \verb|1701CS11.ipynb| housing the main code and \verb|utils.ipynb| containing some utility functions to generate plots. 
+
+\addtocontents{toc}{\protect\setcounter{tocdepth}{2}}
+
+\vspace{5em}
+
+\section{Results and Analysis}
+\label{section:results}
+This section describes the results of the analysis. Each stock is discussed one by one. For each stock, first the stationarity and ACF, PACF plots are discussed. Then the results of all the models are shown. 
+
+\vspace{5em}
+\noindent(The results are discussed on the next page.)
+
+\newpage
+
+\subsection{IBM Stock}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/ibm/train_test_split.png}
+\captionof{figure}{IBM stock data showing train and test split}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/ibm/diffed.png}
+\captionof{figure}{Diffed IBM stock data}
+\end{center}
+\vspace{2em}
+
+As it can be seen the IBM stock does not seem to follow a pattern. The trend changes in between and there appears to be no seasonal behaviour either. Forecasting this is a challenge.
+
+\newpage
+
+\subsubsection{Stationarity Tests}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{ccccc} 
+\toprule
+\multirow{2}{6em}[-0.5em]{\thead{Quantity}} & \multicolumn{2}{c}{\thead{raw}} & \multicolumn{2}{c}{\thead{diffed}} \\
+\cmidrule{2-5}
+& \thead{p-value} & \thead{stationary} & \thead{p-value} & \thead{stationary} \\
+ 
+\midrule
+ 
+High & 0.248 & Not Stationary & 0.000 & Stationary \\
+Low & 0.211 & Not Stationary & 0.000 & Stationary \\
+Open & 0.221 & Not Stationary & 0.000 & Stationary \\
+Close & 0.191 & Not Stationary & 0.000 & Stationary \\
+Volume & 0.000 & Stationary & 0.000 & Stationary \\
+Adj Close & 0.217 & Not Stationary & 0.000 & Stationary \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{ADF Test on IBM Stock}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{ccccc} 
+\toprule
+\multirow{2}{6em}[-0.5em]{\thead{Quantity}} & \multicolumn{2}{c}{\thead{raw}} & \multicolumn{2}{c}{\thead{diffed}} \\
+\cmidrule{2-5}
+& \thead{p-value} & \thead{stationary} & \thead{p-value} & \thead{stationary} \\
+ 
+\midrule
+ 
+High & 0.010 & Not Stationary & 0.100 & Stationary \\
+Low & 0.010 & Not Stationary & 0.100 & Stationary \\
+Open & 0.010 & Not Stationary & 0.100 & Stationary \\
+Close & 0.010 & Not Stationary & 0.100 & Stationary \\
+Volume & 0.100 & Stationary & 0.100 & Stationary \\
+Adj Close & 0.010 & Not Stationary & 0.100 & Stationary \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{KPSS Test on IBM Stock}
+\end{center}
+
+\vspace{2em}
+As can be seen from the data, other than \verb|Volume| the rest of the fields are not stationary. Diffing the data easily makes it stationary.
+
+\newpage
+
+\subsubsection{ACF and PACF}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/ibm/acf_diffed.png}
+\captionof{figure}{ACF of diffed IBM stock data}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/ibm/pacf_diffed.png}
+\captionof{figure}{PACF of diffed IBM stock data}
+\end{center}
+
+\vspace{2em}
+As can be seen from the plots, the series does not have much correlation with lags $>3$. Thus in the ARIMA models $p$ is set to 3.
+
+\newpage
+
+\subsubsection{Winter Holts Model}
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/ibm/winterholts.png}
+\captionof{figure}{Winter Holts prediction on IBM data}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\thead{Quantity} & \thead{MSE} & \thead{MAE} & \thead{R2} \\
+\midrule
+ 
+High & $3.233 \times 10^1$ & $5.686 \times 10^0$ & -1.367 \\
+Low & $3.940 \times 10^1$ & $6.277 \times 10^0$ & -2.051 \\
+Open & $3.296 \times 10^1$ & $5.741 \times 10^0$ & -1.556 \\
+Close & $3.225 \times 10^1$ & $5.679 \times 10^0$ & -1.227 \\
+Volume & $4.651 \times 10^{12}$ & $2.156 \times 10^6$ & -0.972 \\
+Adj Close & $2.714 \times 10^1$ & $5.209 \times 10^0$ & -1.200 \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{Winter Holts results on IBM stock data}
+\end{center}
+
+\vspace{2em}
+
+We can see that the Winter Holts model fits the data but not too well.
+
+\newpage
+
+\subsubsection{ARIMA Model}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/ibm/arima.png}
+\captionof{figure}{ARIMA prediction on IBM data}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\thead{Quantity} & \thead{MSE} & \thead{MAE} & \thead{R2} \\
+\midrule
+
+High & $1.895 \times 10^1$ & $4.353 \times 10^0$ & -0.387 \\
+Low & $1.890 \times 10^1$ & $4.347 \times 10^0$ & -0.463 \\
+Open & $2.090 \times 10^1$ & $4.572 \times 10^0$ & -0.621 \\
+Close & $1.913 \times 10^1$ & $4.374 \times 10^0$ & -0.321 \\
+Volume & $2.677 \times 10^{12}$ & $1.636 \times 10^6$ & -0.135 \\
+Adj Close & $1.519 \times 10^1$ & $3.898 \times 10^0$ & -0.232 \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{ARIMA results on IBM stock data}
+\end{center}
+
+\vspace{2em}
+
+We can see that the ARIMA model performs better than the Winter Holts model but still the predictions are not very accurate.
+
+\newpage
+
+\subsubsection{FB Prophet Model}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/ibm/prophet.png}
+\captionof{figure}{FB Prophet prediction on IBM data}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\thead{Quantity} & \thead{MSE} & \thead{MAE} & \thead{R2} \\
+\midrule
+
+High & $1.147 \times 10^2$ & $1.071 \times 10^1$ & -7.401 \\
+Low & $5.678 \times 10^1$ & $7.535 \times 10^0$ & -3.397 \\
+Open & $7.971 \times 10^1$ & $8.928 \times 10^0$ & -5.182 \\
+Close & $5.959 \times 10^1$ & $7.719 \times 10^0$ & -3.116 \\
+Volume & $3.627 \times 10^{12}$ & $1.904 \times 10^6$ & -0.538 \\
+Adj Close & $3.435 \times 10^1$ & $5.861 \times 10^0$ & -1.785 \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{Prophet results on IBM stock data}
+\end{center}
+
+\vspace{2em}
+
+We can see that the Prophet model fits the data but the performance is worser than the ARIMA model.
+
+\newpage
+
+\subsection{Apple Stock}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/apple/train_test_split.png}
+\captionof{figure}{Apple stock data showing train and test split}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/apple/diffed.png}
+\captionof{figure}{Diffed Apple stock data}
+\end{center}
+\vspace{2em}
+
+The Apple stock does not seem to have a definite trend. The trend is increasing, decreasing and again increasing. However it seems to have seasonal behaviour. Visually, the season length seems to be about 2 months or 8 weeks or 56 days.
+
+\newpage
+
+\subsubsection{Stationarity Tests}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{ccccc} 
+\toprule
+\multirow{2}{6em}[-0.5em]{\thead{Quantity}} & \multicolumn{2}{c}{\thead{raw}} & \multicolumn{2}{c}{\thead{diffed}} \\
+\cmidrule{2-5}
+& \thead{p-value} & \thead{stationary} & \thead{p-value} & \thead{stationary} \\
+ 
+\midrule
+ 
+High & 0.354 & Not Stationary & 0.000 & Stationary \\
+Low & 0.192 & Not Stationary & 0.000 & Stationary \\
+Open & 0.252 & Not Stationary & 0.000 & Stationary \\
+Close & 0.359 & Not Stationary & 0.000 & Stationary \\
+Volume & 0.000 & Stationary & 0.000 & Stationary \\
+Adj Close & 0.284 & Not Stationary & 0.000 & Stationary \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{ADF Test on Apple Stock}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{ccccc} 
+\toprule
+\multirow{2}{6em}[-0.5em]{\thead{Quantity}} & \multicolumn{2}{c}{\thead{raw}} & \multicolumn{2}{c}{\thead{diffed}} \\
+\cmidrule{2-5}
+& \thead{p-value} & \thead{stationary} & \thead{p-value} & \thead{stationary} \\
+ 
+\midrule
+ 
+High & 0.010 & Not Stationary & 0.100 & Stationary \\
+Low & 0.010 & Not Stationary & 0.100 & Stationary \\
+Open & 0.010 & Not Stationary & 0.100 & Stationary \\
+Close & 0.010 & Not Stationary & 0.100 & Stationary \\
+Volume & 0.100 & Stationary & 0.100 & Stationary \\
+Adj Close & 0.010 & Not Stationary & 0.100 & Stationary \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{KPSS Test on Apple Stock}
+\end{center}
+
+\vspace{2em}
+As can be seen from the data, other than \verb|Volume| the rest of the fields are not stationary. Diffing the data easily makes it stationary.
+
+\newpage
+
+\subsubsection{ACF and PACF}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/apple/acf_diffed.png}
+\captionof{figure}{ACF of diffed Apple stock data}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/apple/pacf_diffed.png}
+\captionof{figure}{PACF of diffed Apple stock data}
+\end{center}
+
+\vspace{2em}
+As can be seen from the plots, the series does not have much correlation with lags $>3$. Thus in the ARIMA models $p$ is set to 3.
+
+\newpage
+
+\subsubsection{Winter Holts Model}
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/apple/winterholts.png}
+\captionof{figure}{Winter Holts prediction on Apple data}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\thead{Quantity} & \thead{MSE} & \thead{MAE} & \thead{R2} \\
+\midrule
+
+High & $1.994 \times 10^0$ & $1.412 \times 10^0$ & -1.692 \\
+Low & $2.926 \times 10^0$ & $1.710 \times 10^0$ & -2.113 \\
+Open & $1.847 \times 10^0$ & $1.359 \times 10^0$ & -0.982 \\
+Close & $1.975 \times 10^0$ & $1.405 \times 10^0$ & -1.463 \\
+Volume & $4.510 \times 10^{15}$ & $6.716 \times 10^7$ & 0.044 \\
+Adj Close & $1.744 \times 10^0$ & $1.320 \times 10^0$ & -1.611 \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{Winter Holts results on Apple stock data}
+\end{center}
+
+\vspace{2em}
+
+We can see that the Winter Holts model fits the data but not too well.
+
+\newpage
+
+\subsubsection{ARIMA Model}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/apple/arima.png}
+\captionof{figure}{ARIMA prediction on Apple data}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\thead{Quantity} & \thead{MSE} & \thead{MAE} & \thead{R2} \\
+\midrule
+
+High & $1.950 \times 10^0$ & $1.396 \times 10^0$ & -1.631 \\
+Low & $1.565 \times 10^0$ & $1.251 \times 10^0$ & -0.665 \\
+Open & $1.625 \times 10^0$ & $1.274 \times 10^0$ & -0.744 \\
+Close & $2.027 \times 10^0$ & $1.423 \times 10^0$ & -1.527 \\
+Volume & $5.391 \times 10^{15}$ & $7.342 \times 10^7$ & -0.141 \\
+Adj Close & $1.725 \times 10^0$ & $1.313 \times 10^0$ & -1.583 \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{ARIMA results on Apple stock data}
+\end{center}
+
+\vspace{2em}
+
+We can see that the ARIMA model performs better than the Winter Holts model but still the predictions are not very accurate.
+
+\newpage
+
+\subsubsection{FB Prophet Model}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/apple/prophet.png}
+\captionof{figure}{FB Prophet prediction on Apple data}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\thead{Quantity} & \thead{MSE} & \thead{MAE} & \thead{R2} \\
+\midrule
+
+High & $1.277 \times 10^1$ & $3.574 \times 10^0$ & -16.244 \\
+Low & $1.286 \times 10^1$ & $3.586 \times 10^0$ & -12.684 \\
+Open & $1.416 \times 10^1$ & $3.763 \times 10^0$ & -14.203 \\
+Close & $1.633 \times 10^1$ & $4.041 \times 10^0$ & -19.364 \\
+Volume & $5.714 \times 10^{15}$ & $7.559 \times 10^7$ & -0.210 \\
+Adj Close & $1.118 \times 10^1$ & $3.344 \times 10^0$ & -15.748 \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{Prophet results on Apple stock data}
+\end{center}
+
+\vspace{2em}
+
+We can see that the Prophet model fits the data but the performance is worser than the ARIMA model.
+
+\newpage
+
+\subsection{Facebook Stock}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/facebook/train_test_split.png}
+\captionof{figure}{Facebook stock data showing train and test split}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/facebook/diffed.png}
+\captionof{figure}{Diffed Facebook stock data}
+\end{center}
+\vspace{2em}
+
+The Facebook stock seems to have both a definite trend and seasonal behaviour. Visually, the season length seems to be about 2 months or 8 weeks or 56 days.
+
+\newpage
+
+\subsubsection{Stationarity Tests}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{ccccc} 
+\toprule
+\multirow{2}{6em}[-0.5em]{\thead{Quantity}} & \multicolumn{2}{c}{\thead{raw}} & \multicolumn{2}{c}{\thead{diffed}} \\
+\cmidrule{2-5}
+& \thead{p-value} & \thead{stationary} & \thead{p-value} & \thead{stationary} \\
+ 
+\midrule
+ 
+High & 0.893 & Not Stationary & 0.000 & Stationary \\
+Low & 0.921 & Not Stationary & 0.000 & Stationary \\
+Open & 0.944 & Not Stationary & 0.000 & Stationary \\
+Close & 0.914 & Not Stationary & 0.000 & Stationary \\
+Volume & 0.000 & Stationary & 0.000 & Stationary \\
+Adj Close & 0.914 & Not Stationary & 0.000 & Stationary \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{ADF Test on Facebook Stock}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{ccccc} 
+\toprule
+\multirow{2}{6em}[-0.5em]{\thead{Quantity}} & \multicolumn{2}{c}{\thead{raw}} & \multicolumn{2}{c}{\thead{diffed}} \\
+\cmidrule{2-5}
+& \thead{p-value} & \thead{stationary} & \thead{p-value} & \thead{stationary} \\
+ 
+\midrule
+ 
+High & 0.010 & Not Stationary & 0.100 & Stationary \\
+Low & 0.010 & Not Stationary & 0.100 & Stationary \\
+Open & 0.010 & Not Stationary & 0.100 & Stationary \\
+Close & 0.010 & Not Stationary & 0.100 & Stationary \\
+Volume & 0.100 & Stationary & 0.100 & Stationary \\
+Adj Close & 0.010 & Not Stationary & 0.100 & Stationary \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{KPSS Test on Facebook Stock}
+\end{center}
+
+\vspace{2em}
+As can be seen from the data, other than \verb|Volume| the rest of the fields are not stationary. Diffing the data easily makes it stationary.
+
+\newpage
+
+\subsubsection{ACF and PACF}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/facebook/acf_diffed.png}
+\captionof{figure}{ACF of diffed Facebook stock data}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/facebook/pacf_diffed.png}
+\captionof{figure}{PACF of diffed Facebook stock data}
+\end{center}
+
+\vspace{2em}
+As can be seen from the plots, the series does not have much correlation with lags $>3$. Thus in the ARIMA models $p$ is set to 3.
+
+\newpage
+
+\subsubsection{Winter Holts Model}
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/facebook/winterholts.png}
+\captionof{figure}{Winter Holts prediction on Facebook data}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\thead{Quantity} & \thead{MSE} & \thead{MAE} & \thead{R2} \\
+\midrule
+
+High & $3.643 \times 10^1$ & $6.036 \times 10^0$ & -0.813 \\
+Low & $5.666 \times 10^1$ & $7.527 \times 10^0$ & -1.235 \\
+Open & $3.530 \times 10^1$ & $5.942 \times 10^0$ & -0.588 \\
+Close & $7.821 \times 10^1$ & $8.843 \times 10^0$ & -2.253 \\
+Volume & $2.868 \times 10^{14}$ & $1.693 \times 10^7$ & -1.451 \\
+Adj Close & $7.821 \times 10^1$ & $8.843 \times 10^0$ & -2.253 \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{Winter Holts results on Facebook stock data}
+\end{center}
+
+\vspace{2em}
+
+We can see that except for the \verb|Volume| field, the Winter Holts model fits the data quite well.
+
+\newpage
+
+\subsubsection{ARIMA Model}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/facebook/arima.png}
+\captionof{figure}{ARIMA prediction on Facebook data}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\thead{Quantity} & \thead{MSE} & \thead{MAE} & \thead{R2} \\
+\midrule
+
+High & $2.562 \times 10^1$ & $5.062 \times 10^0$ & -0.275 \\
+Low & $4.041 \times 10^1$ & $6.357 \times 10^0$ & -0.594 \\
+Open & $3.576 \times 10^1$ & $5.980 \times 10^0$ & -0.608 \\
+Close & $6.944 \times 10^1$ & $8.333 \times 10^0$ & -1.889 \\
+Volume & $1.432 \times 10^{14}$ & $1.196 \times 10^7$ & -0.223 \\
+Adj Close & $6.944 \times 10^1$ & $8.333 \times 10^0$ & -1.889 \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{ARIMA results on Facebook stock data}
+\end{center}
+
+\vspace{2em}
+
+We can see that the ARIMA model performs better than the Winter Holts model and the predictions are also quite accurate.
+
+\newpage
+
+\subsubsection{FB Prophet Model}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/facebook/prophet.png}
+\captionof{figure}{FB Prophet prediction on Facebook data}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\thead{Quantity} & \thead{MSE} & \thead{MAE} & \thead{R2} \\
+\midrule
+
+High & $6.641 \times 10^1$ & $8.149 \times 10^0$ & -2.306 \\
+Low & $7.480 \times 10^1$ & $8.649 \times 10^0$ & -1.950 \\
+Open & $6.785 \times 10^1$ & $8.237 \times 10^0$ & -2.052 \\
+Close & $7.761 \times 10^1$ & $8.809 \times 10^0$ & -2.228 \\
+Volume & $1.830 \times 10^{14}$ & $1.352 \times 10^7$ & -0.564 \\
+Adj Close & $7.761 \times 10^1$ & $8.809 \times 10^0$ & -2.228 \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{Prophet results on Facebook stock data}
+\end{center}
+
+\vspace{2em}
+
+We can see that the Prophet model fits the data but the performance is worser than the ARIMA model.
+
+\newpage
+
+\subsection{Google Stock}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/google/train_test_split.png}
+\captionof{figure}{Google stock data showing train and test split}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/google/diffed.png}
+\captionof{figure}{Diffed Google stock data}
+\end{center}
+\vspace{2em}
+
+The Google stock seems to have an erratic trend and seasonal behaviour. Visually, the season length seems to be about 2 months or 8 weeks or 56 days.
+
+\newpage
+
+\subsubsection{Stationarity Tests}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{ccccc} 
+\toprule
+\multirow{2}{6em}[-0.5em]{\thead{Quantity}} & \multicolumn{2}{c}{\thead{raw}} & \multicolumn{2}{c}{\thead{diffed}} \\
+\cmidrule{2-5}
+& \thead{p-value} & \thead{stationary} & \thead{p-value} & \thead{stationary} \\
+ 
+\midrule
+ 
+High & 0.812 & Not Stationary & 0.000 & Stationary \\
+Low & 0.777 & Not Stationary & 0.000 & Stationary \\
+Open & 0.749 & Not Stationary & 0.000 & Stationary \\
+Close & 0.813 & Not Stationary & 0.000 & Stationary \\
+Volume & 0.000 & Stationary & 0.000 & Stationary \\
+Adj Close & 0.813 & Not Stationary & 0.000 & Stationary \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{ADF Test on Google Stock}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{ccccc} 
+\toprule
+\multirow{2}{6em}[-0.5em]{\thead{Quantity}} & \multicolumn{2}{c}{\thead{raw}} & \multicolumn{2}{c}{\thead{diffed}} \\
+\cmidrule{2-5}
+& \thead{p-value} & \thead{stationary} & \thead{p-value} & \thead{stationary} \\
+ 
+\midrule
+ 
+High & 0.010 & Not Stationary & 0.100 & Stationary \\
+Low & 0.010 & Not Stationary & 0.100 & Stationary \\
+Open & 0.010 & Not Stationary & 0.100 & Stationary \\
+Close & 0.010 & Not Stationary & 0.100 & Stationary \\
+Volume & 0.100 & Stationary & 0.100 & Stationary \\
+Adj Close & 0.010 & Not Stationary & 0.100 & Stationary \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{KPSS Test on Google Stock}
+\end{center}
+
+\vspace{2em}
+As can be seen from the data, other than \verb|Volume| the rest of the fields are not stationary. Diffing the data easily makes it stationary.
+
+\newpage
+
+\subsubsection{ACF and PACF}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/google/acf_diffed.png}
+\captionof{figure}{ACF of diffed Google stock data}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/google/pacf_diffed.png}
+\captionof{figure}{PACF of diffed Google stock data}
+\end{center}
+
+\vspace{2em}
+As can be seen from the plots, the series does not have much correlation with lags $>3$. Thus in the ARIMA models $p$ is set to 3.
+
+\newpage
+
+\subsubsection{Winter Holts Model}
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/google/winterholts.png}
+\captionof{figure}{Winter Holts prediction on Google data}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\thead{Quantity} & \thead{MSE} & \thead{MAE} & \thead{R2} \\
+\midrule
+
+High & $4.020 \times 10^2$ & $2.005 \times 10^1$ & -0.486 \\
+Low & $5.147 \times 10^2$ & $2.268 \times 10^1$ & -0.568 \\
+Open & $1.006 \times 10^3$ & $3.172 \times 10^1$ & -2.411 \\
+Close & $4.362 \times 10^2$ & $2.088 \times 10^1$ & -0.452 \\
+Volume & $5.042 \times 10^{12}$ & $2.245 \times 10^6$ & -5.934 \\
+Adj Close & $4.362 \times 10^2$ & $2.088 \times 10^1$ & -0.452 \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{Winter Holts results on Google stock data}
+\end{center}
+
+\vspace{2em}
+
+We can see that except for the \verb|Volume| field, the Winter Holts model fits the data quite well.
+
+\newpage
+
+\subsubsection{ARIMA Model}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/google/arima.png}
+\captionof{figure}{ARIMA prediction on Google data}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\thead{Quantity} & \thead{MSE} & \thead{MAE} & \thead{R2} \\
+\midrule
+
+High & $6.783 \times 10^2$ & $2.604 \times 10^1$ & -1.507 \\
+Low & $6.246 \times 10^2$ & $2.499 \times 10^1$ & -0.904 \\
+Open & $4.550 \times 10^2$ & $2.133 \times 10^1$ & -0.542 \\
+Close & $9.310 \times 10^2$ & $3.051 \times 10^1$ & -2.100 \\
+Volume & $8.021 \times 10^{11}$ & $8.956 \times 10^5$ & -0.103 \\
+Adj Close & $9.310 \times 10^2$ & $3.051 \times 10^1$ & -2.100 \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{ARIMA results on Google stock data}
+\end{center}
+
+\vspace{2em}
+
+We can see that the ARIMA model performs worser than the Holts model on this series but it gives acceptable results.
+
+\newpage
+
+\subsubsection{FB Prophet Model}
+
+\vspace{2em}
+\begin{center}
+\includegraphics[width=0.75\textwidth]{plots/google/prophet.png}
+\captionof{figure}{FB Prophet prediction on Google data}
+\end{center}
+
+\vspace{2em}
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\thead{Quantity} & \thead{MSE} & \thead{MAE} & \thead{R2} \\
+\midrule
+
+High & $8.957 \times 10^2$ & $2.992 \times 10^1$ & -2.311 \\
+Low & $8.793 \times 10^2$ & $2.965 \times 10^1$ & -1.680 \\
+Open & $7.639 \times 10^2$ & $2.763 \times 10^1$ & -1.590 \\
+Close & $8.275 \times 10^2$ & $2.876 \times 10^1$ & -1.756 \\
+Volume & $1.099 \times 10^{12}$ & $1.048 \times 10^6$ & -0.511 \\
+Adj Close & $8.275 \times 10^2$ & $2.876 \times 10^1$ & -1.756 \\
+
+\bottomrule
+\end{tabular}
+\captionof{table}{Prophet results on Google stock data}
+\end{center}
+
+\vspace{2em}
+
+We can see that the Prophet model fits the data but the performance is worser than the Winter Holts model.
+
+\newpage
+
+\section{Difficulties}
+In general I faced the following difficulties forecasting stock prices:
+
+\begin{itemize}
+    \item Lack of pattern in the data
+    \item Variable trends and seasonality
+    \item Multiple seasonality (short and long seasons)
+    \item Large seasonality ($m=56$) caused delays in fitting the models.
+    \item High variation in the data
+\end{itemize}
+
+\section{Alternative Approaches}
+Some alternate approaches could be used for this problem:
+
+\begin{itemize}
+    \item Seasonal ARIMA (SARIMA) can be used. However the large seasonality ($m=56$) made fitting the model infeasible.
+    \item LSTM can be used. Neural networks are able to capture non-linear dynamics. This can be useful in predicting this kind of data.
+\end{itemize}
+
+\section{Conclusion}
+In conclusion, I predicted stock prices of 4 stocks using 3 models each. The extreme variability and lack of pattern made this task challenging. Nevertheless some approximate models were produced. Other than Google stock, in all cases ARIMA performed the best. In Google stock, Winter Holts performed better. This was because the data was somewhat more regular. I also explored some other prediction models like SARIMA and LSTM.
+
+\end{document}
