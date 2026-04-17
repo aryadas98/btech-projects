@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <PreferenceCategory android:title="General" >
+
+        <EditTextPreference
+            android:defaultValue="25"
+            android:dialogMessage="Enter temperature in °C. Min is 0 and max is 50."
+            android:key="thres"
+            android:title="Threshold Temperature"
+            android:summary="Temperature at which High Temperature notification is triggered."
+            android:inputType="number"  />
+
+        <EditTextPreference
+            android:defaultValue="30"
+            android:dialogMessage="Enter time in seconds. Min is 10 and max is 300."
+            android:key="update_delay"
+            android:title="Update Frequency"
+            android:summary="Frequency at which sensor data is updated."
+            android:inputType="number"  />
+
+        <EditTextPreference
+            android:defaultValue="30"
+            android:dialogMessage="Enter time in seconds. Min is 600 and max is 3600."
+            android:key="notif_delay"
+            android:title="Notification Frequency"
+            android:summary="Frequency at which notifications are sent in case of high temperature."
+        android:inputType="number"  />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="About">
+        <Preference
+            android:summary="This app shows the temperature and AC status of the server room. Additionally, in case of high temperature, it sends a push notification to inform the user."/>
+
+        <Preference
+            android:title="Developers"
+            android:summary="Arya Das\nAbhipray Singh" />
+
+        <Preference
+            android:title="Version"
+            android:summary="1.0"/>
+
+    </PreferenceCategory>
+
+</PreferenceScreen>
